@@ -1,5 +1,7 @@
 # windsuf-project
 
+[![CI](https://github.com/josiace/decel-pro/actions/workflows/ci.yml/badge.svg)](https://github.com/josiace/decel-pro/actions)
+
 Plateforme d'apprentissage DECEL Pro (front-end Next.js + backend). Ce dépôt contient le code source du projet.
 
 ## Démarrage rapide
