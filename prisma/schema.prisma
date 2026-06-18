@@ -1,0 +1,492 @@
+// DECEL Pro Database Schema
+// This is your Prisma schema file
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// AUTHENTICATION & USER MANAGEMENT
+// ============================================
+
+model User {
+  id                String    @id @default(cuid())
+  email             String    @unique
+  emailVerified     DateTime?
+  name              String?
+  username          String?   @unique
+  avatar            String?
+  bio               String?
+  password          String?   // For credentials auth
+  role              String    @default("STUDENT") // STUDENT, CONTRIBUTOR, MODERATOR, ADMIN, SUPER_ADMIN
+
+  // Gamification fields
+  xp                Int       @default(0)
+  level             Int       @default(1)
+  rank              String?   @default("Novice")
+  currentStreak     Int       @default(0)
+  longestStreak     Int       @default(0)
+  lastActiveDate    DateTime?
+
+  // Statistics
+  examsCompleted    Int       @default(0)
+  totalScore        Int       @default(0)
+  successRate       Float     @default(0)
+
+  // Timestamps
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  // Relations
+  accounts          Account[]
+  sessions          Session[]
+  courseEnrollments CourseEnrollment[]
+  examAttempts      ExamAttempt[]
+  userAchievements  UserAchievement[]
+  userBadges        UserBadge[]
+  xpTransactions    XPTransaction[]
+  discussions       Discussion[]
+  comments          Comment[]
+  studyGroups       StudyGroupMember[]
+  contributorProfile ContributorProfile?
+  friendships       Friendship[] @relation("UserFriendships")
+  friendsOf         Friendship[] @relation("FriendOf")
+  leaderboardEntries LeaderboardEntry[]
+
+  @@index([email])
+  @@index([username])
+  @@index([role])
+  @@index([xp])
+  @@index([level])
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ============================================
+// COURSES & LEARNING PATHS
+// ============================================
+
+model Course {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  thumbnail   String?
+  category    String?
+  difficulty  String?  @default("beginner")
+  estimatedHours Int?
+  isPublished Boolean  @default(false)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  enrollments CourseEnrollment[]
+  learningPaths LearningPathCourse[]
+  exams       Exam[]
+}
+
+model CourseEnrollment {
+  id        String   @id @default(cuid())
+  userId    String
+  courseId  String
+  progress  Float    @default(0)
+  completed Boolean  @default(false)
+  enrolledAt DateTime @default(now())
+  completedAt DateTime?
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, courseId])
+}
+
+model LearningPath {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  thumbnail   String?
+  order       Int      @default(0)
+  isPublished Boolean  @default(false)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  courses     LearningPathCourse[]
+}
+
+model LearningPathCourse {
+  id             String @id @default(cuid())
+  learningPathId String
+  courseId       String
+  order          Int    @default(0)
+
+  learningPath   LearningPath @relation(fields: [learningPathId], references: [id], onDelete: Cascade)
+  course         Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([learningPathId, courseId])
+}
+
+// ============================================
+// EXAM SYSTEM
+// ============================================
+
+model Exam {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  courseId    String?
+  category    String?
+  timeLimit   Int?     // in minutes, null for no limit
+  passingScore Int     @default(70) // percentage
+  totalPoints Int      @default(0)
+  difficulty  String?  @default("medium")
+  isPublished Boolean  @default(false)
+  createdBy   String?
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  course      Course?  @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  questions   Question[]
+  attempts    ExamAttempt[]
+}
+
+model Question {
+  id          String   @id @default(cuid())
+  examId      String
+  content     String
+  points      Int      @default(1)
+  order       Int      @default(0)
+  explanation String?
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  exam        Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  options     Option[]
+}
+
+model Option {
+  id          String   @id @default(cuid())
+  questionId  String
+  content     String
+  isCorrect   Boolean  @default(false)
+  order       Int      @default(0)
+
+  question    Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+}
+
+model ExamAttempt {
+  id          String   @id @default(cuid())
+  userId      String
+  examId      String
+  score       Int?
+  totalPoints Int?
+  percentage  Float?
+  passed      Boolean?
+  xpGained    Int      @default(0)
+  xpLost      Int      @default(0)
+  timeSpent   Int?     // in seconds
+  completedAt DateTime?
+  startedAt   DateTime @default(now())
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exam        Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  answers     Answer[]
+
+  @@index([userId])
+  @@index([examId])
+}
+
+model Answer {
+  id          String   @id @default(cuid())
+  attemptId   String
+  questionId  String
+  selectedOptions String // JSON array of selected option IDs
+
+  attempt     ExamAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+}
+
+// ============================================
+// GAMIFICATION SYSTEM
+// ============================================
+
+model XPTransaction {
+  id          String   @id @default(cuid())
+  userId      String
+  amount      Int
+  type        String   // exam, streak, contribution, achievement, etc.
+  description String?
+  metadata    String?  // JSON string
+
+  createdAt   DateTime @default(now())
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([createdAt])
+}
+
+model Achievement {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  icon        String?
+  xpReward    Int      @default(0)
+  requirement String   // JSON string - Criteria for unlocking
+  category    String?
+
+  createdAt   DateTime @default(now())
+
+  userAchievements UserAchievement[]
+}
+
+model UserAchievement {
+  id            String   @id @default(cuid())
+  userId        String
+  achievementId String
+  unlockedAt    DateTime @default(now())
+
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievement   Achievement  @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, achievementId])
+}
+
+model Badge {
+  id          String     @id @default(cuid())
+  title       String
+  description String
+  icon        String?
+  rarity      String     @default("COMMON") // COMMON, RARE, EPIC, LEGENDARY
+  xpReward    Int        @default(0)
+  requirement String     // JSON string - Criteria for unlocking
+  category    String?
+
+  createdAt   DateTime   @default(now())
+
+  userBadges  UserBadge[]
+}
+
+model UserBadge {
+  id          String   @id @default(cuid())
+  userId      String
+  badgeId     String
+  unlockedAt  DateTime @default(now())
+  progress    Float    @default(0) // For badges with progress
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  badge       Badge    @relation(fields: [badgeId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, badgeId])
+}
+
+// ============================================
+// LEADERBOARD SYSTEM
+// ============================================
+
+model LeaderboardEntry {
+  id          String        @id @default(cuid())
+  userId      String
+  type        String        // GLOBAL, WEEKLY, MONTHLY, FRIENDS
+  period      String?       // For time-based leaderboards
+  score       Int           @default(0)
+  rank        Int
+  previousRank Int?
+
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, type, period])
+  @@index([type, period])
+  @@index([rank])
+}
+
+// ============================================
+// COMMUNITY SYSTEM
+// ============================================
+
+model Discussion {
+  id          String   @id @default(cuid())
+  userId      String
+  title       String
+  content     String
+  category    String?
+  tags        String   // JSON array of tags
+  views       Int      @default(0)
+  likes       Int      @default(0)
+  isPinned    Boolean  @default(false)
+  isLocked    Boolean  @default(false)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  comments    Comment[]
+}
+
+model Comment {
+  id          String   @id @default(cuid())
+  userId      String
+  discussionId String
+  content     String
+  likes       Int      @default(0)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  discussion  Discussion  @relation(fields: [discussionId], references: [id], onDelete: Cascade)
+}
+
+model StudyGroup {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  maxMembers  Int      @default(50)
+  isPrivate   Boolean  @default(false)
+  inviteCode  String?  @unique
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  members     StudyGroupMember[]
+}
+
+model StudyGroupMember {
+  id          String   @id @default(cuid())
+  userId      String
+  studyGroupId String
+  role        String   @default("member") // owner, admin, member
+
+  joinedAt    DateTime @default(now())
+
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  studyGroup  StudyGroup @relation(fields: [studyGroupId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, studyGroupId])
+}
+
+// ============================================
+// CONTRIBUTOR SYSTEM
+// ============================================
+
+model ContributorProfile {
+  id                  String   @id @default(cuid())
+  userId              String   @unique
+  bio                 String?
+  examsCreated        Int      @default(0)
+  questionsCreated    Int      @default(0)
+  publishedContent    Int      @default(0)
+  acceptanceRate      Float    @default(0)
+  totalSubmissions    Int      @default(0)
+  approvedSubmissions Int      @default(0)
+  reputation          Int      @default(0)
+
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ContentSubmission {
+  id          String   @id @default(cuid())
+  contributorId String
+  type        String   // exam, question
+  title       String
+  content     String   // JSON string - The submitted content
+  status      String   @default("pending") // pending, approved, rejected
+  reviewNotes String?
+  reviewedBy  String?
+  reviewedAt  DateTime?
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// ============================================
+// SOCIAL FEATURES
+// ============================================
+
+model Friendship {
+  id          String   @id @default(cuid())
+  userId      String
+  friendId    String
+  status      String   @default("pending") // pending, accepted, blocked
+  requestedAt DateTime @default(now())
+  acceptedAt  DateTime?
+
+  user        User     @relation("UserFriendships", fields: [userId], references: [id], onDelete: Cascade)
+  friend      User     @relation("FriendOf", fields: [friendId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, friendId])
+}
+
+// ============================================
+// ADMIN & SYSTEM
+// ============================================
+
+model SystemConfig {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  value       String
+  description String?
+
+  updatedAt   DateTime @updatedAt
+}
+
+model ActivityLog {
+  id          String   @id @default(cuid())
+  userId      String?
+  action      String
+  entity      String
+  entityId    String?
+  metadata    String?  // JSON string
+  ipAddress   String?
+  userAgent   String?
+
+  createdAt   DateTime @default(now())
+
+  @@index([userId])
+  @@index([action])
+  @@index([createdAt])
+}
