@@ -1,4 +1,33 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+node_modules/
+.next/
+.turbo/
+dist/
+.env
+.env.local
+.env.*.local
+*.log
+.DS_Store
+.vscode/
+coverage/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnp.*
+/.pnp
+/.pnp.js
+/.pnp.loader.mjs
+/.pnp.loader.cjs
+/.pnp.loader.js
+prisma/dev.db
+.idea/
+*.sqlite
+*.sqlite3
+/.cache
+/.serverless
+package-lock.json
+pnpm-lock.yaml
+__pycache__/
+*.pyc# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
 # dependencies
 /node_modules
