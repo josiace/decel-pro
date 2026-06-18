@@ -1,4 +1,35 @@
-# DECEL Pro - Educational Ecosystem
+# windsuf-project
+
+Plateforme d'apprentissage DECEL Pro (front-end Next.js + backend). Ce dépôt contient le code source du projet.
+
+## Démarrage rapide
+
+- Installer les dépendances :
+
+```bash
+npm install
+```
+
+- Lancer en développement :
+
+```bash
+npm run dev
+```
+
+- Construire :
+
+```bash
+npm run build
+```
+
+## CI
+Un workflow GitHub Actions minimal est inclus pour installer, construire et exécuter les tests.
+
+## Contribuer
+Ouvrez une issue ou une pull request pour proposer des changements.
+
+---
+Projet poussé sur https://github.com/josiace/decel-pro# DECEL Pro - Educational Ecosystem
 
 A comprehensive educational platform combining education, gamification, community, and achievement tracking to create an addictive learning experience.
 
